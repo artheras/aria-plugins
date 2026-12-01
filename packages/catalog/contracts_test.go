@@ -260,6 +260,17 @@ func templates(t *testing.T, dir string) map[string][]server {
 	return found
 }
 
+func splitCompanion(servers []server) (primary, extra []server) {
+	for _, s := range servers {
+		if s.name == "aria-code" && filepath.Base(s.command) == "aria-runtime" && slices.Equal(s.args, []string{"mcp"}) && len(s.env) == 0 {
+			extra = append(extra, s)
+			continue
+		}
+		primary = append(primary, s)
+	}
+	return primary, extra
+}
+
 func TestPluginPackagesMatchContractAndHostTemplates(t *testing.T) {
 	var schema map[string]any
 	loadJSON(t, filepath.Join(repoRoot, "contracts", "plugin-package.schema.json"), &schema)
@@ -306,23 +317,27 @@ func TestPluginPackagesMatchContractAndHostTemplates(t *testing.T) {
 				t.Errorf("version drift: package %s, plugin.json %s, marketplace %s", pkg.Version, manifest.Version, listed[plugin])
 			}
 
-			// Host templates: one consistent server, declared environment only,
-			// and values that defer to the host instead of pinning a literal.
+			// Host templates share one plugin server. aria-code may sit beside it
+			// with no environment of its own. Values defer to the host.
 			declared := append(slices.Clone(pkg.RequiredEnv), pkg.OptionalEnv...)
 			found := templates(t, dir)
 			if len(found) == 0 {
 				t.Fatal("no MCP host templates")
 			}
 			var first *server
+			var companion *bool
 			for file, servers := range found {
-				if len(servers) != 1 {
-					t.Fatalf("%s: expected exactly one server, got %d", file, len(servers))
+				primary, extra := splitCompanion(servers)
+				if len(primary) != 1 || len(extra) > 1 {
+					t.Fatalf("%s: expected the plugin server plus an optional aria-code companion, got %+v", file, servers)
 				}
-				s := servers[0]
+				s := primary[0]
+				hasCompanion := len(extra) == 1
 				if first == nil {
 					first = &s
-				} else if s.name != first.name || filepath.Base(s.command) != filepath.Base(first.command) || !slices.Equal(s.args, first.args) {
-					t.Errorf("%s disagrees with the other templates: %+v vs %+v", file, s, *first)
+					companion = &hasCompanion
+				} else if s.name != first.name || filepath.Base(s.command) != filepath.Base(first.command) || !slices.Equal(s.args, first.args) || hasCompanion != *companion {
+					t.Errorf("%s disagrees with the other templates: %+v companion=%v vs %+v companion=%v", file, s, hasCompanion, *first, *companion)
 				}
 				for _, key := range pkg.RequiredEnv {
 					if _, ok := s.env[key]; !ok {

@@ -1,2 +1,6 @@
 [mcp_servers.arthera-finance]
 command = "arthera-financial-service"
+
+[mcp_servers.aria-code]
+command = "aria-runtime"
+args = ["mcp"]

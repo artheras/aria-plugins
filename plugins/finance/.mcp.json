@@ -3,6 +3,10 @@
     "arthera-finance": {
       "command": "arthera-financial-service",
       "args": []
+    },
+    "aria-code": {
+      "command": "aria-runtime",
+      "args": ["mcp"]
     }
   }
 }

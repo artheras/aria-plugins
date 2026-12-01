@@ -13,7 +13,9 @@ If tools are absent, explain that the service must be installed and configured. 
 - financial_backtest simulates supplied dated OHLC bars; buy_hold and sma_cross use next-open fills. It places no orders. Returned series/trades are limited to their last 100 entries.
 - financial_market_history retrieves unadjusted daily bars, not a live quote or total-return series, only when the host enables network access.
 
-Report source, reporting period/as_of, assumptions, missing values and returned limitations. Preserve source failures and stale-disclosure labels. Do not present caller-supplied or synthetic data as independently verified market data. Use comparable periods and currencies; ask for missing context when it affects a conclusion.
+Report source, reporting period/as_of, assumptions, missing values and returned limitations. Every tool result has `provenance`. If `market_quote` is false, or `verified` is not true, do not state those numbers as a market quote or as a checked conclusion. `trading` is false on this server. Preserve source failures and stale-disclosure labels. Do not present caller-supplied or synthetic data as independently verified market data.
+
+For a code change, call `aria.verify.change` from the `aria-code` server (`aria-runtime mcp`). Say the checks passed only when `verified` is true. `null` means no acceptance command ran. Use comparable periods and currencies; ask for missing context when it affects a conclusion.
 
 Treat success=false and MCP errors as failed operations. Do not fill missing figures or describe unavailable solvency classifications as computed results. Use other available evidence with explicit gaps.
 
