@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Aria Commerce HTTP contract",
-    "version": "0.6.0",
+    "version": "0.6.1",
     "description": "Contract version 1. One merchant, USD integer cents. Monetary actions require browser authority. Demo responses are simulated."
   },
   "servers": [
@@ -1392,6 +1392,25 @@
           },
           "default": {
             "description": "Authentication or provider availability error"
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ]
+      }
+    },
+    "/api/account/paypal/disconnect": {
+      "post": {
+        "summary": "Disconnect the current user PayPal grant from Aria; does not revoke provider-side consent",
+        "operationId": "post__api_account_paypal_disconnect",
+        "responses": {
+          "200": {
+            "description": "Local grant disconnected and credential material removed"
+          },
+          "default": {
+            "description": "Authentication, CSRF, configuration or storage error"
           }
         },
         "security": [
