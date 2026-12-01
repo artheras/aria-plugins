@@ -8,6 +8,10 @@ metadata and configuration templates.
 Install the service in its own Python 3.11+ virtual environment using that
 repository's README. Install the Finance service separately from the Commerce tools.
 
+Pinned hosted runtime: financial-service `5a47e80de7f23b2ce61c6ce9cf8ff4da5758bc26`, recorded in artheras/shared `a6c9be1c305384dcb2ab7993caf8c49038f7f66f`. Install that commit. A result with `provenance.market_quote` false is not a quote. `verified` null is not a pass.
+
+For Cursor and Claude Code, the templates also register `aria-runtime mcp` as `aria-code`. Use `aria.verify.change` before saying a change passed. Copy `.mcp.json` into the project or into Cursor's MCP settings.
+
 For Codex, register the service executable:
 
 ```sh

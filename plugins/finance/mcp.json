@@ -5,7 +5,14 @@
       "command": "arthera-financial-service",
       "args": [],
       "enabled": true,
-      "description": "Financial statements, disclosure evidence, risk metrics and simulated backtests through the shared Financial Service."
+      "description": "Financial statements, disclosure evidence, risk metrics and simulated backtests through the shared Financial Service. Treat provenance.market_quote false as not a quote."
+    },
+    {
+      "name": "aria-code",
+      "command": "aria-runtime",
+      "args": ["mcp"],
+      "enabled": true,
+      "description": "Read-only project checks. aria.verify.change is verified only when that field is true."
     }
   ]
 }
