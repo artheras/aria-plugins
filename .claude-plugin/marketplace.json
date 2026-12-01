@@ -6,14 +6,14 @@
     "url": "https://github.com/artheras"
   },
   "metadata": {
-    "version": "0.6.0",
+    "version": "0.6.1",
     "repository": "https://github.com/artheras/aria-plugins"
   },
   "plugins": [
     {
       "name": "commerce",
       "source": "./plugins/commerce",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "description": "Draft catalogue orders with Go MCP; review and PayPal Sandbox checkout in the browser.",
       "repository": "https://github.com/artheras/aria-plugins",
       "skills": [
@@ -31,13 +31,13 @@
       ]
     },
     {
-      "name": "computer-use",
-      "source": "./plugins/computer-use",
+      "name": "healthcare",
+      "source": "./plugins/healthcare",
       "version": "0.1.0",
-      "description": "Operate an isolated local browser with approved actions and fresh page observations.",
-      "repository": "https://github.com/artheras/aria-code",
+      "description": "Public biomedical literature, versioned research tasks and traceable evidence bundles through Aria Healthcare Service.",
+      "repository": "https://github.com/artheras/healthcare-service",
       "skills": [
-        "./skills/computer-use"
+        "./skills/healthcare"
       ]
     }
   ]
