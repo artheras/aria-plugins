@@ -38,6 +38,18 @@ jobs:
           cache: false
       - run: go test ./...
 
+  creative-media:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pytest requests Pillow PyJWT
+      - run: python -m pytest -q plugins/creative-media/tests
+        env:
+          PYTHONPATH: plugins/creative-media/python
+
   vulnerabilities:
     runs-on: ubuntu-latest
     steps:

@@ -13,10 +13,22 @@ from . import (
     runway_video_client,
 )
 
+DEFAULT_PROTOCOL_VERSION = "2025-06-18"
+SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", DEFAULT_PROTOCOL_VERSION)
+
+
+def _video_client(provider: str) -> Any:
+    if provider == "kling":
+        return kling_video_client
+    if provider == "runway":
+        return runway_video_client
+    raise ValueError("provider must be kling or runway")
+
+
 TOOLS = [
     {
         "name": "creative_figma_summary",
-        "description": "Read-only Figma file summary by file key or URL.",
+        "description": "Read-only Figma file summary by file key.",
         "inputSchema": {
             "type": "object",
             "properties": {"file_key": {"type": "string"}},
@@ -42,7 +54,6 @@ TOOLS = [
             "properties": {
                 "brand_template_id": {"type": "string"},
                 "data": {"type": "object"},
-                "title": {"type": "string"},
             },
             "required": ["brand_template_id", "data"],
         },
@@ -53,37 +64,51 @@ TOOLS = [
         "description": "Upload a local image asset to Canva.",
         "inputSchema": {
             "type": "object",
-            "properties": {"file_path": {"type": "string"}, "name": {"type": "string"}},
+            "properties": {"file_path": {"type": "string"}},
             "required": ["file_path"],
         },
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True},
     },
     {
+        "name": "creative_image_estimate_cost",
+        "description": "Get an illustrative image cost estimate without submitting a paid request.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"size": {"type": "string"}, "quality": {"type": "string"}},
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+    },
+    {
         "name": "creative_image_generate",
-        "description": "Generate an image with OpenAI Images API.",
+        "description": "Generate a paid image and return an artifact path. Estimate the cost and obtain explicit user approval first.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "prompt": {"type": "string"},
-                "output_path": {"type": "string"},
                 "size": {"type": "string"},
                 "quality": {"type": "string"},
+                "confirmed": {"type": "boolean", "description": "True only after explicit user approval of the paid request."},
             },
-            "required": ["prompt", "output_path"],
+            "required": ["prompt", "confirmed"],
+            "additionalProperties": False,
         },
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True},
     },
     {
         "name": "creative_image_edit",
-        "description": "Edit an existing image with OpenAI Images API.",
+        "description": "Edit a local image with the paid OpenAI Images API. Estimate the cost and obtain explicit user approval first.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "image_path": {"type": "string"},
                 "prompt": {"type": "string"},
-                "output_path": {"type": "string"},
+                "size": {"type": "string"},
+                "quality": {"type": "string"},
+                "confirmed": {"type": "boolean", "description": "True only after explicit user approval of the paid request."},
             },
-            "required": ["image_path", "prompt", "output_path"],
+            "required": ["image_path", "prompt", "confirmed"],
+            "additionalProperties": False,
         },
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True},
     },
@@ -123,28 +148,32 @@ def call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if name == "creative_figma_comments":
         return figma_client.list_comments(args["file_key"])
     if name == "creative_canva_autofill":
-        return canva_client.autofill_design(
-            args["brand_template_id"], args.get("data") or {}, title=args.get("title")
-        )
+        return canva_client.autofill_design(args["brand_template_id"], args["data"])
     if name == "creative_canva_upload_asset":
-        return canva_client.upload_asset(args["file_path"], name=args.get("name"))
-    if name == "creative_image_generate":
-        return openai_image_client.generate_image(
-            args["prompt"],
-            args["output_path"],
-            size=args.get("size", "1024x1024"),
-            quality=args.get("quality", "medium"),
+        return canva_client.upload_asset(args["file_path"])
+    if name == "creative_image_estimate_cost":
+        return openai_image_client.estimate_cost(
+            size=args.get("size", "1024x1536"), quality=args.get("quality", "high"),
+            model=openai_image_client.resolve_image_model(), provider="openai",
         )
-    if name == "creative_image_edit":
-        return openai_image_client.edit_image(
-            args["image_path"], args["prompt"], args["output_path"]
-        )
+    if name in {"creative_image_generate", "creative_image_edit"}:
+        if args.get("confirmed") is not True:
+            raise ValueError("estimate the cost and get explicit user approval before setting confirmed=true")
+        image_options = {
+            "size": args.get("size", "1024x1536"),
+            "quality": args.get("quality", "high"),
+            "model": openai_image_client.resolve_image_model(),
+            "confirmed": True,
+        }
+        if name == "creative_image_generate":
+            return openai_image_client.generate_image(args["prompt"], provider="openai", **image_options)
+        return openai_image_client.edit_image(args["image_path"], args["prompt"], **image_options)
     if name == "creative_video_submit":
-        mod = kling_video_client if args["provider"] == "kling" else runway_video_client
+        mod = _video_client(args.get("provider", ""))
         return mod.submit_video(args["prompt"], duration=args.get("duration", 5))
     if name == "creative_video_poll":
-        mod = kling_video_client if args["provider"] == "kling" else runway_video_client
-        return mod.poll_video(args["task_id"])
+        mod = _video_client(args.get("provider", ""))
+        return mod.poll_video(args["task_id"], download=False)
     raise ValueError(f"Unknown tool: {name}")
 
 
@@ -154,10 +183,12 @@ def dispatch(msg: Dict[str, Any]) -> Dict[str, Any] | None:
         return None
     reply: Dict[str, Any] = {"jsonrpc": "2.0", "id": msg["id"]}
     if method == "initialize":
+        requested = (msg.get("params") or {}).get("protocolVersion")
+        version = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else DEFAULT_PROTOCOL_VERSION
         return {
             **reply,
             "result": {
-                "protocolVersion": "2025-06-18",
+                "protocolVersion": version,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "aria-creative-media", "version": "0.1.0"},
             },
@@ -174,7 +205,7 @@ def dispatch(msg: Dict[str, Any]) -> Dict[str, Any] | None:
                 **reply,
                 "result": {
                     "content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
-                    "isError": False,
+                    "isError": res.get("success") is False,
                 },
             }
         except Exception as exc:
