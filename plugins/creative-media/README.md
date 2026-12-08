@@ -40,3 +40,21 @@ PYTHONPATH=plugins/creative-media/python .venv/bin/python -m pytest -q plugins/c
 
 Tests start the actual stdio entrypoint and mock provider requests. They do not
 require credentials, submit live jobs or confirm provider compatibility.
+
+## Check your setup offline
+
+From the repository root, using the same Python as your MCP host:
+
+```sh
+PYTHONPATH=plugins/creative-media/python .venv/bin/python -m aria_creative.doctor
+```
+
+You can also call the read-only `creative_doctor` tool from a connected MCP
+client. It reports Python dependencies, missing/incomplete provider
+configuration, and whether a locally cached Canva authorization needs refresh
+or reconnect. Figma reads its token from `FIGMA_API_KEY` or `data.figma.api_key`
+in the standard `ARIA_CONFIG_DIR/providers.json`.
+
+A `configured` result means prerequisites were found locally, not that a
+provider accepted the token or granted permissions. The check never prints
+credentials, refreshes tokens, writes configuration, or calls providers.

@@ -7,6 +7,7 @@ from typing import Any, Dict
 
 from . import (
     canva_client,
+    doctor,
     figma_client,
     kling_video_client,
     openai_image_client,
@@ -26,6 +27,12 @@ def _video_client(provider: str) -> Any:
 
 
 TOOLS = [
+    {
+        "name": "creative_doctor",
+        "description": "Check local provider setup and Python dependencies without contacting providers.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+    },
     {
         "name": "creative_figma_summary",
         "description": "Read-only Figma file summary by file key.",
@@ -143,6 +150,10 @@ TOOLS = [
 
 
 def call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    if name == "creative_doctor":
+        if args:
+            raise ValueError("creative_doctor takes no arguments")
+        return doctor.report()
     if name == "creative_figma_summary":
         return figma_client.get_file_summary(args["file_key"])
     if name == "creative_figma_comments":
