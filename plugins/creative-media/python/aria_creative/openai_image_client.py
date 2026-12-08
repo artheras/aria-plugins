@@ -285,7 +285,7 @@ def _generate_image_google(
     if not b64:
         return {"success": False, "error": "Google Cloud Vertex AI response had no image data"}
 
-    artifact = create_user_artifact("image", "generated", "poster", ext)
+    artifact = create_user_artifact("image", topic="generated_poster", ext=ext)
     _save_b64_image(b64, artifact.path)
     return {
         "success": True,
@@ -360,7 +360,7 @@ def generate_image(
     if not b64:
         return {"success": False, "error": "OpenAI response had no b64_json image data"}
 
-    artifact = create_user_artifact("image", "generated", "poster", ext)
+    artifact = create_user_artifact("image", topic="generated_poster", ext=ext)
     _save_b64_image(b64, artifact.path)
     return {"success": True, "path": str(artifact.path), "provider": "openai", "model": resolved_model, "format": ext.lstrip(".")}
 
@@ -450,6 +450,6 @@ def edit_image(
     if not b64:
         return {"success": False, "error": "OpenAI response had no b64_json image data"}
 
-    artifact = create_user_artifact("image", "edited", f"{src.stem}_edited", ext)
+    artifact = create_user_artifact("image", topic=f"{src.stem}_edited", ext=ext)
     _save_b64_image(b64, artifact.path)
     return {"success": True, "path": str(artifact.path), "model": resolved_model, "format": ext.lstrip(".")}
