@@ -67,6 +67,7 @@ def main():
             q.add_argument("--role", required=True, choices=["dot", "grok", "aria"])
             q.add_argument("--assignee", required=True)
             q.add_argument("--done-when", required=True)
+            q.add_argument("--margin-input", type=Path, help="Require exact gross-margin reconciliation")
         elif name == "subtask-list":
             q.add_argument("--parent", required=True)
         else:
@@ -104,7 +105,8 @@ def main():
             tasks = Subtasks(Store(a.db, Actor(a.workspace, a.operator, "operator")))
             if a.command == "subtask-assign":
                 result = tasks.assign(a.parent, a.version, a.sha256, a.step, a.role,
-                                      a.assignee, a.done_when, a.request_key)
+                                      a.assignee, a.done_when, a.request_key,
+                                      None if a.margin_input is None else memory.read_candidate(a.margin_input))
             elif a.command == "subtask-retry":
                 result = tasks.retry(a.task, a.version, a.request_key, a.reason)
             elif a.command == "subtask-review":

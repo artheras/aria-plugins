@@ -3,6 +3,7 @@ from contextlib import closing
 import json
 from uuid import uuid4
 
+from . import margin_gate
 from .store import STAGES, TASK_ID, WorkError, canonical, content, digest, identifier, reference
 
 MAX_ATTEMPTS = 3
@@ -81,7 +82,7 @@ class Subtasks:
                     items.append(item)
             return items
 
-    def assign(self, parent, version, sha256, step, role, actor, criteria, request_key):
+    def assign(self, parent, version, sha256, step, role, actor, criteria, request_key, margin_input=None):
         self._operator()
         if type(version) is not int or version < 1 or type(step) is not int or step < 1:
             raise WorkError("Use a positive approved revision and step number")
@@ -89,23 +90,31 @@ class Subtasks:
             raise WorkError("Choose an existing local agent role")
         assignee = identifier(actor, "assignee actor")
         criteria = content(criteria, 600, "completion criteria")
+        gate = margin_gate.normalize(margin_input) if margin_input is not None else None
         values = [parent, version, sha256, step, role, assignee, criteria]
+        if gate is not None:
+            values.append(gate)
 
         def create(c):
-            _, memory = self._parent(c, parent, version, sha256)
+            parent_card, memory = self._parent(c, parent, version, sha256)
+            if gate is not None and gate["input"]["source_url"] not in {e["url"] for e in parent_card["evidence"]}:
+                raise WorkError("Margin input source must already be attached to the parent task")
             if step > len(memory["next_steps"]):
                 raise WorkError("That step is not in the reviewed handoff")
             key = (self.store.ws, parent, sha256, step)
             row = c.execute("SELECT state FROM subtasks WHERE workspace=? AND parent_id=? AND memory_sha=? AND step_index=?", key).fetchone()
             if row:
                 task = json.loads(row[0])
-                if (task["assignee_role"], task["assignee_actor"], task["completion_criteria"]) != (role, assignee, criteria):
+                if (task["assignee_role"], task["assignee_actor"], task["completion_criteria"],
+                        task.get("margin_gate")) != (role, assignee, criteria, gate):
                     raise WorkError("This reviewed step already has an assignment")
                 return task
             task = {"id": uuid4().hex, "parent_id": parent, "parent_version": version, "memory_sha256": sha256,
                     "step": step, "instruction": memory["next_steps"][step - 1], "completion_criteria": criteria,
                     "assignee_role": role, "assignee_actor": assignee, "version": 0, "attempt": 0,
                     "status": "queued", "result": None, "timeline": []}
+            if gate is not None:
+                task["margin_gate"] = gate
             self.store._event(task, "assigned")
             c.execute("INSERT INTO subtasks VALUES(?,?,?,?,?,?)", (key[0],task["id"],*key[1:],canonical(task)))
             return task
@@ -135,7 +144,7 @@ class Subtasks:
             self.store._event(item, "attempt_started", attempt=item["attempt"])
         return self._change(task_id, version, request_key, "subtask_claim", None, claim)
 
-    def finish(self, task_id, version, request_key, outcome, summary, source_urls):
+    def finish(self, task_id, version, request_key, outcome, summary, source_urls, numeric_claims=None):
         if outcome not in {"completed", "failed"}:
             raise WorkError("Use completed or failed")
         summary = content(summary, 1600, "result summary")
@@ -152,12 +161,36 @@ class Subtasks:
                 raise WorkError("Only the assigned running attempt can report a result")
             if not set(sources).issubset({entry["url"] for entry in parent["evidence"]}):
                 raise WorkError("Result contains a source outside the parent task")
+            check = None
+            gate = item.get("margin_gate")
+            if outcome == "completed" and gate is not None:
+                if gate["input"]["source_url"] not in sources:
+                    raise WorkError("The approved margin input source must be cited")
+                check = margin_gate.check(gate, numeric_claims)
+            elif numeric_claims is not None:
+                raise WorkError("Numeric claims are accepted only for completed margin-gated attempts")
+            if check is not None and check["status"] == "mismatch":
+                item["status"] = "failed"
+                item["result"] = None
+                item["numeric_check"] = check
+                self.store._event(item, "numeric_verification_failed", attempt=item["attempt"],
+                                  mismatch_fields=check["mismatches"], input_sha256=check["input_sha256"])
+                return
             item["status"] = "result_pending_review" if outcome == "completed" else "failed"
-            item["result"] = {"summary": summary, "source_urls": sources, "verified": False,
-                              "sha256": digest([item["id"], item["attempt"], outcome, summary, sources])}
+            item["result"] = {"summary": summary, "source_urls": sources, "verified": False}
+            if check is not None:
+                item["numeric_check"] = check
+                # Only this structured receipt is numerically checked. A model
+                # may still contradict it in the unrestricted narrative.
+                item["result"]["numeric_check"] = check
+                item["result"]["summary_trust"] = "agent_narrative_not_verified"
+            item["result"]["sha256"] = digest([item["id"], item["attempt"], outcome, item["result"]])
             self.store._event(item, "result_reported", outcome=outcome, attempt=item["attempt"],
                               source_count=len(sources), sha256=item["result"]["sha256"])
-        return self._change(task_id, version, request_key, "subtask_finish", [outcome, summary, sources], finish)
+        payload = [outcome, summary, sources]
+        if numeric_claims is not None:
+            payload.append(numeric_claims)
+        return self._change(task_id, version, request_key, "subtask_finish", payload, finish)
 
     def retry(self, task_id, version, request_key, reason):
         self._operator()
@@ -168,6 +201,7 @@ class Subtasks:
                 raise WorkError("Only an interrupted/failed attempt within the retry budget can be restarted")
             item["status"] = "queued"
             item["result"] = None
+            item.pop("numeric_check", None)
             self.store._event(item, "retry_queued", reason=reason, invalidated_attempt=item["attempt"])
         return self._change(task_id, version, request_key, "subtask_retry", reason, retry)
 
@@ -178,6 +212,8 @@ class Subtasks:
         def review(item, _):
             if item["status"] != "result_pending_review" or item["result"]["sha256"] != sha256:
                 raise WorkError("Result is not pending review or the reviewed hash changed")
+            if item.get("margin_gate") and item["result"].get("numeric_check", {}).get("status") != "passed":
+                raise WorkError("Margin arithmetic must pass before review")
             item["status"] = "reviewed_local"
             self.store._event(item, "result_reviewed", sha256=sha256)
         return self._change(task_id, version, request_key, "subtask_review", sha256, review)

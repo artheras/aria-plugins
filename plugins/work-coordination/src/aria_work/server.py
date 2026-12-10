@@ -81,9 +81,9 @@ def create_server(store):
 
     @mcp.tool(annotations=WRITE)
     def work_subtask_finish(subtask_id: str, expected_version: StrictInt, request_key: str,
-                            outcome: str, summary: str, source_urls: list[str]) -> dict:
-        """Record a result for review, not a verified or externally delivered outcome."""
-        return subtask_call("finish", subtask_id, expected_version, request_key, outcome, summary, source_urls)
+                            outcome: str, summary: str, source_urls: list[str], numeric_claims: dict | None = None) -> dict:
+        """Record a result for review. Margin-gated completions require numeric_claims = {margins_pct: {period: decimal string}, change_pp: decimal string}."""
+        return subtask_call("finish", subtask_id, expected_version, request_key, outcome, summary, source_urls, numeric_claims)
 
     return mcp
 

@@ -63,3 +63,21 @@ aria-work subtask-assign --db ./research.sqlite3 --workspace research --operator
 The trusted local stdio client for that exact identity can use `work_subtask_claim` and `work_subtask_finish`. Claim returns the new revision for that attempt. Results must cite existing task evidence; a completion becomes `result_pending_review`, not a verified outcome. The operator can find the result under its parent with `subtask-list`, then use `subtask-review` with the current subtask revision and exact result hash. Nothing is sent or written outside the local task store.
 
 A local operator can requeue an interrupted or failed attempt with `subtask-retry`; only then can the worker claim the next attempt. Old completions are refused, identical request keys are idempotent, and retries stop after three claims. If the parent handoff changes, the old task is marked as from a stale source and cannot be advanced. This pilot records task transitions only: it does not execute or retry external side effects on an agent's behalf.
+
+### Optional arithmetic gate: two-period gross margin
+
+An operator can add `--margin-input selected-input.json` to `subtask-assign`. This fixes two ordered periods, one currency and scale, and one attached evidence URL. Example (synthetic numbers):
+
+```json
+{
+  "source_url": "https://example.test/approved-margin-input",
+  "currency": "USD",
+  "scale": "units",
+  "periods": [
+    {"period": "FY2025", "revenue": "1000", "cost_of_revenue": "650"},
+    {"period": "FY2026", "revenue": "1250", "cost_of_revenue": "750"}
+  ]
+}
+```
+
+The agent includes that source in `source_urls` and submits `numeric_claims` with `{"margins_pct":{"FY2025":"35.00","FY2026":"40.00"},"change_pp":"5.00"}`. The service independently recomputes `(revenue−cost)/revenue × 100` and the second minus first percentage-point change, using exact arithmetic and rounding each published value once to two decimal places. A mismatch is recorded as an unsuccessful attempt and cannot enter result review. A match yields a receipt bound to the selected input hash. It checks arithmetic only: it does not verify the source's truth, the agent's free text, or an Excel file. Other task types are unaffected.
