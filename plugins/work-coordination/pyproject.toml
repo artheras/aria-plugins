@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=72"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aria-work-coordination"
+version = "0.5.0"
+description = "Local MCP prototype for shared Aria task cards and review"
+requires-python = ">=3.11"
+dependencies = ["mcp>=1.30,<2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+aria-work = "aria_work.cli:main"
+aria-work-mcp = "aria_work.server:main"
+aria-work-reader = "aria_work.reader:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
