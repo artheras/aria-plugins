@@ -8,6 +8,7 @@ from pathlib import Path
 from . import memory
 from .snapshot import preview
 from .store import Actor, Store, WorkError
+from .subtasks import Subtasks
 
 
 def main():
@@ -54,6 +55,29 @@ def main():
             q.add_argument("--operator", required=True)
             q.add_argument("--request-key", required=True)
             q.add_argument("--sha256", required=True)
+    for name in ("subtask-assign", "subtask-status", "subtask-list", "subtask-retry", "subtask-review"):
+        q = sub.add_parser(name, help="Assign or manage a local task from an approved handoff")
+        q.add_argument("--db", required=True, type=Path)
+        q.add_argument("--workspace", required=True)
+        q.add_argument("--operator", required=True)
+        if name == "subtask-assign":
+            q.add_argument("--parent", required=True)
+            q.add_argument("--sha256", required=True)
+            q.add_argument("--step", required=True, type=int)
+            q.add_argument("--role", required=True, choices=["dot", "grok", "aria"])
+            q.add_argument("--assignee", required=True)
+            q.add_argument("--done-when", required=True)
+        elif name == "subtask-list":
+            q.add_argument("--parent", required=True)
+        else:
+            q.add_argument("--task", required=True)
+        if name not in {"subtask-status", "subtask-list"}:
+            q.add_argument("--version", required=True, type=int)
+            q.add_argument("--request-key", required=True)
+        if name == "subtask-retry":
+            q.add_argument("--reason", required=True)
+        if name == "subtask-review":
+            q.add_argument("--sha256", required=True)
     a = p.parse_args()
     try:
         if a.command == "demo":
@@ -74,6 +98,22 @@ def main():
                 s = Store(a.db, Actor(a.workspace, a.operator, "operator"))
                 task = s.import_snapshot(selected, a.sha256, a.request_key)
                 print(json.dumps(s.progress(task["id"]), ensure_ascii=False, indent=2))
+        elif a.command.startswith("subtask-"):
+            if not a.db.is_file():
+                raise WorkError("Local task database does not exist")
+            tasks = Subtasks(Store(a.db, Actor(a.workspace, a.operator, "operator")))
+            if a.command == "subtask-assign":
+                result = tasks.assign(a.parent, a.version, a.sha256, a.step, a.role,
+                                      a.assignee, a.done_when, a.request_key)
+            elif a.command == "subtask-retry":
+                result = tasks.retry(a.task, a.version, a.request_key, a.reason)
+            elif a.command == "subtask-review":
+                result = tasks.review(a.task, a.version, a.request_key, a.sha256)
+            elif a.command == "subtask-list":
+                result = tasks.list_for_parent(a.parent)
+            else:
+                result = tasks.get(a.task)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
         elif a.command in {"memory-preview", "memory-approve"}:
             if not a.db.is_file():
                 raise WorkError("Local task database does not exist")

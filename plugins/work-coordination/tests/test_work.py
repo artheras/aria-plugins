@@ -146,6 +146,7 @@ def test_model_server_does_not_advertise_review_or_remote_execution(tmp_path):
     dot, *_ = stores(tmp_path / "state")
     tools = asyncio.run(create_server(dot).list_tools())
     assert {t.name for t in tools} == {"work_create", "work_get", "work_progress", "work_claim", "work_add_evidence",
-                                        "work_handoff", "work_submit_draft"}
+                                        "work_handoff", "work_submit_draft",
+                                       "work_subtask_get", "work_subtask_claim", "work_subtask_finish"}
     assert all(not t.annotations.openWorldHint for t in tools)
-    assert all(t.annotations.readOnlyHint is (t.name in {"work_get", "work_progress"}) for t in tools)
+    assert all(t.annotations.readOnlyHint is (t.name in {"work_get", "work_progress", "work_subtask_get"}) for t in tools)

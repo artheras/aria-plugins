@@ -48,3 +48,18 @@ aria-work memory-approve --db ./research.sqlite3 --workspace research --operator
 ```
 
 The proposal is not visible to other agents until approved, and a changed task revision requires a new preview. The saved memory is scoped to that card and marked human-approved, not independently verified. The next client can retrieve it by using the same one-task reader, and progress records the approval event without publishing the memory text.
+
+## Turn a reviewed next step into an assignment
+
+After a human approves handoff memory, the operator can explicitly assign one of its numbered next steps. Pass the current parent revision and approved memory hash, an exact agent role and actor ID, and a concrete finish condition:
+
+```sh
+aria-work subtask-assign --db ./research.sqlite3 --workspace research --operator human-owner \
+  --parent TASK_ID --version CURRENT_PARENT_REV --sha256 APPROVED_MEMORY_HASH --step 1 \
+  --role aria --assignee report-agent --done-when "Recompute both margins and cite the attached source" \
+  --request-key assign-first-step
+```
+
+The trusted local stdio client for that exact identity can use `work_subtask_claim` and `work_subtask_finish`. Claim returns the new revision for that attempt. Results must cite existing task evidence; a completion becomes `result_pending_review`, not a verified outcome. The operator can find the result under its parent with `subtask-list`, then use `subtask-review` with the current subtask revision and exact result hash. Nothing is sent or written outside the local task store.
+
+A local operator can requeue an interrupted or failed attempt with `subtask-retry`; only then can the worker claim the next attempt. Old completions are refused, identical request keys are idempotent, and retries stop after three claims. If the parent handoff changes, the old task is marked as from a stale source and cannot be advanced. This pilot records task transitions only: it does not execute or retry external side effects on an agent's behalf.

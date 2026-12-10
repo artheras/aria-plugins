@@ -8,6 +8,7 @@ from mcp.types import ToolAnnotations
 from pydantic import StrictInt
 
 from .store import Actor, STAGES, Store, WorkError
+from .subtasks import Subtasks
 
 READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -15,6 +16,7 @@ WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHin
 
 def create_server(store):
     mcp = FastMCP("Aria Work Coordination")
+    subtasks = Subtasks(store)
 
     def call(operation, *args):
         try:
@@ -58,6 +60,30 @@ def create_server(store):
     def work_submit_draft(task_id: str, expected_version: StrictInt, request_key: str, target: str, draft: str, checks: str) -> dict:
         """Store a draft and test record for operator review; never runs commands or posts externally."""
         return call("submit", task_id, expected_version, request_key, target, draft, checks)
+
+    def subtask_call(operation, *args):
+        try:
+            return {"ok": True, "subtask": getattr(subtasks, operation)(*args)}
+        except WorkError as err:
+            return {"ok": False, "error": str(err)}
+        except sqlite3.OperationalError:
+            return {"ok": False, "error": "Local task storage unavailable"}
+
+    @mcp.tool(annotations=READ)
+    def work_subtask_get(subtask_id: str) -> dict:
+        """Read a subtask explicitly assigned to this host identity."""
+        return subtask_call("get", subtask_id)
+
+    @mcp.tool(annotations=WRITE)
+    def work_subtask_claim(subtask_id: str, expected_version: StrictInt, request_key: str) -> dict:
+        """Start a queued attempt for this fixed assignee; no other side effects."""
+        return subtask_call("claim", subtask_id, expected_version, request_key)
+
+    @mcp.tool(annotations=WRITE)
+    def work_subtask_finish(subtask_id: str, expected_version: StrictInt, request_key: str,
+                            outcome: str, summary: str, source_urls: list[str]) -> dict:
+        """Record a result for review, not a verified or externally delivered outcome."""
+        return subtask_call("finish", subtask_id, expected_version, request_key, outcome, summary, source_urls)
 
     return mcp
 
