@@ -24,7 +24,13 @@ func testBundle(t *testing.T, extra string) (string, string, string) {
 	z := zip.NewWriter(&buffer)
 	manifest, _ := json.Marshal(Manifest{Name: "commerce", Version: sdk.Version, ContractVersion: "1", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH})
 	files := map[string][]byte{"bundle.json": manifest, "bin/aria-commerce-mcp" + Extension(runtime.GOOS): []byte("binary fixture")}
-	for _, directory := range []string{".claude-plugin", "plugins", "skills"} {
+	// Mirror the release bundle's explicit source directories. Source-only
+	// pilots in plugins/ are not part of the installed distribution.
+	for _, directory := range []string{
+		".claude-plugin", "contracts",
+		"plugins/commerce-remote", "plugins/commerce", "skills/commerce",
+		"plugins/finance", "skills/finance", "plugins/healthcare", "skills/healthcare",
+	} {
 		err := filepath.WalkDir(filepath.Join("..", "..", directory), func(path string, entry os.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -78,6 +84,10 @@ func TestInstallChecksumAndPathBoundaries(t *testing.T) {
 	}
 	if _, err = Install(path, sum, filepath.Join(root, "install")); err == nil {
 		t.Fatal("existing version overwritten")
+	}
+	path, sum, root = testBundle(t, "plugins/work-coordination/pyproject.toml")
+	if _, err = Install(path, sum, filepath.Join(root, "install")); err == nil || err.Error() != "bundle contains unregistered components" {
+		t.Fatalf("expected source-only pilot to be rejected, got %v", err)
 	}
 	path, sum, root = testBundle(t, "../escape")
 	if _, err = Install(path, sum, filepath.Join(root, "install")); err == nil {
