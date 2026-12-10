@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 
+from . import memory
 from .snapshot import preview
 from .store import Actor, Store, WorkError
 
@@ -42,6 +43,17 @@ def main():
             q.add_argument("--operator", required=True)
             q.add_argument("--request-key", required=True)
             q.add_argument("--sha256", required=True)
+    for name in ("memory-preview", "memory-approve"):
+        q = sub.add_parser(name, help="Preview or publish one task-bound handoff memory proposal")
+        q.add_argument("--db", required=True, type=Path)
+        q.add_argument("--workspace", required=True)
+        q.add_argument("--file", required=True, type=Path)
+        if name == "memory-preview":
+            q.add_argument("--task", required=True)
+        else:
+            q.add_argument("--operator", required=True)
+            q.add_argument("--request-key", required=True)
+            q.add_argument("--sha256", required=True)
     a = p.parse_args()
     try:
         if a.command == "demo":
@@ -62,6 +74,18 @@ def main():
                 s = Store(a.db, Actor(a.workspace, a.operator, "operator"))
                 task = s.import_snapshot(selected, a.sha256, a.request_key)
                 print(json.dumps(s.progress(task["id"]), ensure_ascii=False, indent=2))
+        elif a.command in {"memory-preview", "memory-approve"}:
+            if not a.db.is_file():
+                raise WorkError("Local task database does not exist")
+            proposal = memory.read_candidate(a.file)
+            if a.command == "memory-preview":
+                from .reader import read_task
+                result = memory.preview(a.workspace, read_task(a.db, a.workspace, a.task), proposal)
+            else:
+                memory.approved_body(a.workspace, proposal, a.sha256)
+                store = Store(a.db, Actor(a.workspace, a.operator, "operator"))
+                result = store.approve_memory(proposal, a.sha256, a.request_key)["handoff_memory"]
+            print(json.dumps(result, ensure_ascii=False, indent=2))
         else:
             if not a.db.is_file():
                 raise WorkError("Local task database does not exist")

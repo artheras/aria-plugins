@@ -92,7 +92,7 @@ class Store:
         return self.actor.workspace
 
     def get(self, task_id):
-        if not TASK_ID.fullmatch(task_id):
+        if not isinstance(task_id, str) or not TASK_ID.fullmatch(task_id):
             raise WorkError("Task not found")
         with closing(self.connect()) as c:
             return self._get(c, task_id)
@@ -190,6 +190,27 @@ class Store:
             "events": [{key: event[key] for key in keys if key in event}
                        for event in card["timeline"] if event["version"] > since_version],
         }
+
+    def approve_memory(self, proposal, approved_hash, request_key):
+        """Publish memory only by an explicit local operator action."""
+        from .memory import approved_body, preview
+        if self.actor.role != "operator":
+            raise WorkError("Only the local operator can approve handoff memory")
+        body = approved_body(self.ws, proposal, approved_hash)
+
+        def publish(card):
+            # Revalidate evidence against the same current revision inside
+            # the transaction, not just against data in the preview file.
+            if preview(self.ws, card, body["candidate"])["sha256"] != approved_hash:
+                raise WorkError("Task or evidence changed; preview again")
+            card["handoff_memory"] = {
+                **body["candidate"], "review": "operator_approved", "verified": False,
+                "sha256": approved_hash, "source_version": card["version"],
+                "published_version": card["version"] + 1,
+            }
+            self._event(card, "memory_approved", sha256=approved_hash)
+        return self._change(body["task_id"], body["task_version"], request_key,
+                            "approve_memory", approved_hash, publish)
 
     def _change(self, task_id, version, request_key, operation, data, action):
         if not isinstance(version, int) or isinstance(version, bool) or version < 1:

@@ -32,3 +32,19 @@ aria-work progress --db ./research.sqlite3 --workspace research --task TASK_ID -
 ```
 
 `work_progress` exposes the same workspace-scoped metadata over stdio: current status and assignee role, source count, draft presence, and events after the supplied revision. It excludes imported excerpts, research notes, and draft text. `snapshot_not_live` labels user-imported context; live events in the card represent real transitions inside Aria only. Review the exact draft revision and SHA-256 with the local `aria-work review` command. An approval is recorded locally and does not perform an external action.
+
+## One-task, read-only agent and reviewed memory
+
+Use the separate `aria-work-reader` command only with a trusted local host configuration: an existing absolute `ARIA_WORK_DB`, `ARIA_WORKSPACE`, and the exact selected `ARIA_WORK_TASK`. It opens the database read-only and exposes only `work_selected_context`, with no task-ID parameter, list operation, or write tool. The selected title, user-written brief, and evidence URLs are intentionally shared with that client. Raw imported messages, draft text, evidence excerpts, and private notes are not returned. Configure any cloud agent separately; this reader doesn't sign in or transmit data over HTTP.
+
+An agent can suggest `candidate.json` with `conclusions` (array of text), `evidence` (array of `{"url":"…","note":"…"}` referring only to attached evidence), and `next_steps` (array of text). For a task whose draft is already reviewed:
+
+```sh
+aria-work memory-preview --db ./research.sqlite3 --workspace research --task TASK_ID \
+  --file candidate.json > reviewed-memory.json
+# Review the actual contents; copy the preview SHA-256 only if you want to publish it.
+aria-work memory-approve --db ./research.sqlite3 --workspace research --operator human-owner \
+  --file reviewed-memory.json --request-key memory-001 --sha256 PREVIEW_HASH
+```
+
+The proposal is not visible to other agents until approved, and a changed task revision requires a new preview. The saved memory is scoped to that card and marked human-approved, not independently verified. The next client can retrieve it by using the same one-task reader, and progress records the approval event without publishing the memory text.
