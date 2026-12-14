@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -85,9 +86,90 @@ func doctor(directory string) error {
 	emit(map[string]any{"status": "passed", "version": i.Manifest.Version, "checks": []string{"installation marker", "required environment present", "MCP initialization", "three-tool discovery", "read-only catalogue call"}, "payment_actions_exposed": false})
 	return nil
 }
+
+type mcpServerEntry struct {
+	Name    string   `json:"name"`
+	Command string   `json:"command"`
+	Args    []string `json:"args"`
+	Enabled *bool    `json:"enabled"`
+}
+
+func inspectMCPConfig(pluginDir string) (map[string]any, error) {
+	raw, err := os.ReadFile(filepath.Join(pluginDir, "mcp.json"))
+	if err != nil {
+		return nil, fmt.Errorf("read mcp.json: %w", err)
+	}
+	var cfg struct {
+		Servers []mcpServerEntry `json:"servers"`
+	}
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		return nil, fmt.Errorf("parse mcp.json: %w", err)
+	}
+	if len(cfg.Servers) == 0 {
+		return nil, errors.New("mcp.json defines no servers")
+	}
+	results := make([]map[string]any, 0, len(cfg.Servers))
+	allOK := true
+	for _, srv := range cfg.Servers {
+		enabled := srv.Enabled == nil || *srv.Enabled
+		var issues []string
+		if strings.Contains(srv.Command, "/ABSOLUTE/PATH/TO/") {
+			issues = append(issues, "command contains unreplaced /ABSOLUTE/PATH/TO/ placeholder")
+		}
+		for _, arg := range srv.Args {
+			if strings.Contains(arg, "/ABSOLUTE/PATH/TO/") {
+				issues = append(issues, "args contains unreplaced /ABSOLUTE/PATH/TO/ placeholder: "+arg)
+			}
+		}
+		if strings.TrimSpace(srv.Command) == "" {
+			issues = append(issues, "missing command")
+		} else if !strings.Contains(srv.Command, "/ABSOLUTE/PATH/TO/") {
+			if filepath.IsAbs(srv.Command) || strings.ContainsRune(srv.Command, filepath.Separator) {
+				if info, statErr := os.Stat(srv.Command); statErr != nil || info.IsDir() {
+					issues = append(issues, "command binary not found at path: "+srv.Command)
+				}
+			} else if _, lookErr := exec.LookPath(srv.Command); lookErr != nil {
+				issues = append(issues, "command not found on PATH: "+srv.Command)
+			}
+		}
+		ok := len(issues) == 0
+		if enabled && !ok {
+			allOK = false
+		}
+		results = append(results, map[string]any{
+			"name":    srv.Name,
+			"command": srv.Command,
+			"enabled": enabled,
+			"ok":      ok,
+			"issues":  issues,
+		})
+	}
+	status := "passed"
+	if !allOK {
+		status = "failed"
+	}
+	report := map[string]any{
+		"status":     status,
+		"plugin_dir": pluginDir,
+		"servers":    results,
+	}
+	if !allOK {
+		return report, errors.New("one or more enabled MCP servers failed preflight checks")
+	}
+	return report, nil
+}
+
+func doctorMCP(pluginDir string) error {
+	report, err := inspectMCPConfig(pluginDir)
+	if report != nil {
+		emit(report)
+	}
+	return err
+}
+
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: aria-plugins install|configure|config|doctor|uninstall|version")
+		return errors.New("usage: aria-plugins install|configure|config|doctor|doctor-mcp|uninstall|version")
 	}
 	if args[0] == "version" {
 		emit(map[string]string{"version": sdk.Version, "contract_version": sdk.ContractVersion})
@@ -150,6 +232,8 @@ func run(args []string) error {
 		return nil
 	case "doctor":
 		return doctor(*directory)
+	case "doctor-mcp":
+		return doctorMCP(*directory)
 	case "uninstall":
 		i, err := distribution.ReadInstallation(*directory)
 		if err != nil {
