@@ -1,0 +1,16 @@
+{
+  "servers": [
+    {
+      "name": "aria-computer-use",
+      "command": "node",
+      "args": [
+        "/absolute/path/to/aria-computer-use/dist/cli.js"
+      ],
+      "env": {
+        "ARIA_COMPUTER_ORIGINS": "https://example.com"
+      },
+      "description": "Isolated Playwright browser automation and native macOS desktop control (30 MCP tools)",
+      "enabled": false
+    }
+  ]
+}
