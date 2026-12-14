@@ -1,6 +1,6 @@
 module github.com/artheras/aria-plugins
 
-go 1.26.11
+go 1.27.2
 
 require (
 	cloud.google.com/go/firestore v1.29.2
