@@ -4,6 +4,9 @@
     "commerce:commerce": {
       "sha256": "80225875741d30226a12c991de000a366b658792b227dea87bfb79dc75b437c0"
     },
+    "computer-use:computer-use": {
+      "sha256": "6052d37e99338f9c6dfad6555563feddc677f76c162ac1be4ff99b0d31a421d6"
+    },
     "finance:finance": {
       "sha256": "e8deeba16213e6a3d8f15bb73e840940fd68621aa68456be5a681ee81045b07b"
     },

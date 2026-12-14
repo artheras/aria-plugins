@@ -1,0 +1,11 @@
+{
+  "name": "computer-use",
+  "displayName": "Aria Computer Use",
+  "version": "0.1.0",
+  "description": "Controlled Playwright browser automation and native macOS desktop control with host-approved Notch HUD / CLI gates over MCP.",
+  "author": {
+    "name": "Arthera"
+  },
+  "repository": "https://github.com/artheras/aria-computer-use",
+  "license": "Apache-2.0"
+}

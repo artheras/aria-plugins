@@ -30,6 +30,7 @@ func testBundle(t *testing.T, extra string) (string, string, string) {
 		".claude-plugin", "contracts",
 		"plugins/commerce-remote", "plugins/commerce", "skills/commerce",
 		"plugins/finance", "skills/finance", "plugins/healthcare", "skills/healthcare",
+		"plugins/computer-use", "skills/computer-use",
 	} {
 		err := filepath.WalkDir(filepath.Join("..", "..", directory), func(path string, entry os.DirEntry, err error) error {
 			if err != nil {

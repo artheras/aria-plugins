@@ -39,6 +39,16 @@
       "skills": [
         "./skills/healthcare"
       ]
+    },
+    {
+      "name": "computer-use",
+      "source": "./plugins/computer-use",
+      "version": "0.1.0",
+      "description": "Controlled Playwright browser automation and native macOS desktop control with host-approved Notch HUD / CLI gates.",
+      "repository": "https://github.com/artheras/aria-computer-use",
+      "skills": [
+        "./skills/computer-use"
+      ]
     }
   ]
 }
