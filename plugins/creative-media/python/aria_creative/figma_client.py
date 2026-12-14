@@ -21,19 +21,20 @@ API_BASE = "https://api.figma.com/v1"
 def _token() -> str:
     import os
 
-    token = os.getenv("FIGMA_API_KEY", "")
+    token = os.getenv("FIGMA_API_KEY", "").strip()
     if token:
         return token
     try:
-        from apps.cli.config_paths import resolve_paths
+        from ._compat import providers_file
         import json
 
-        path = resolve_paths().providers_file
+        path = providers_file()
         if path.exists():
             raw = json.loads(path.read_text(encoding="utf-8"))
             entry = raw.get("data", {}).get("figma", {})
-            if entry.get("api_key"):
-                return entry["api_key"]
+            key = entry.get("api_key")
+            if isinstance(key, str) and key.strip():
+                return key.strip()
     except Exception:
         pass
     return ""

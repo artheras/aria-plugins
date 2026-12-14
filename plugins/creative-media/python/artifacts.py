@@ -6,6 +6,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional
+from uuid import uuid4
 
 from aria_creative._compat import config_dir
 
@@ -28,5 +29,5 @@ def create_user_artifact(
     suffix = ext if str(ext).startswith(".") else f".{ext}"
     root = config_dir() / "artifacts" / kind
     root.mkdir(parents=True, exist_ok=True)
-    path = root / f"{int(time.time())}_{slug}{suffix}"
+    path = root / f"{int(time.time())}_{slug}_{uuid4().hex}{suffix}"
     return UserArtifact(path=path, kind=kind, topic=topic)

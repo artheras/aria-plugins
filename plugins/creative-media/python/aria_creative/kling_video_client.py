@@ -171,7 +171,7 @@ def poll_video(task_id: str, *, download: bool = True) -> Dict[str, Any]:
 
             video_resp = requests.get(video_url, timeout=120)
             if video_resp.status_code == 200:
-                artifact = create_user_artifact("video", "kling", "kling_video", ".mp4")
+                artifact = create_user_artifact("video", topic="kling_video", ext=".mp4")
                 artifact.path.write_bytes(video_resp.content)
                 result["path"] = str(artifact.path)
         return result
