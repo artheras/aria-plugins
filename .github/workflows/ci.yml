@@ -58,7 +58,7 @@ jobs:
         with:
           go-version-file: 'go.mod'
           cache: false
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
   work-coordination:
     runs-on: ubuntu-latest
