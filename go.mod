@@ -9,7 +9,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	golang.org/x/oauth2 v0.38.0
 	google.golang.org/api v0.317.0
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )
 
